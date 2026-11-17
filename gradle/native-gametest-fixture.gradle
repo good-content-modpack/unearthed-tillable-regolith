@@ -41,8 +41,8 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
         def log = new File(actualDirectory(), 'logs/latest.log')
         if (!log.isFile()) throw new GradleException('Missing actual native log: ' + log)
         verifyDiagnostics(log.text)
-        if (!log.text.contains('All 3 required tests passed') || !log.text.contains('3 GAME TESTS COMPLETE'))
-            throw new GradleException('Expected exactly 3 authored required native tests: ' + log)
+        if (!log.text.contains('All 4 required tests passed') || !log.text.contains('4 GAME TESTS COMPLETE'))
+            throw new GradleException('Expected exactly 4 authored required native tests: ' + log)
     }
 }
 tasks.register('verifyNativeGameTestFixtureGuard') {

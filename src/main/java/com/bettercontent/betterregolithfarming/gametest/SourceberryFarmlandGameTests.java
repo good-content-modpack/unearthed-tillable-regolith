@@ -5,6 +5,14 @@ import com.bettercontent.betterregolithfarming.compat.RegolithFarmlandDefinition
 import com.bettercontent.betterregolithfarming.compat.RegolithFarmlandPalette;
 import com.bettercontent.betterregolithfarming.compat.SourceberryFarmlandCompat;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -85,6 +93,62 @@ public final class SourceberryFarmlandGameTests {
             return;
         }
         helper.succeed();
+    }
+
+    /** Two real Unearthed source blocks per registered family: registered server interaction,
+     * exact one-point survival hoe wear, blocked-above and down-face negative controls.
+     * Fixture blocks and held tool are restored even if an assertion fails; no client claim. */
+    @GameTest(templateNamespace = ModMain.MOD_ID, template = "empty", timeoutTicks = 200)
+    public static void bothUnearthedSourcesTillOnceWithoutBlockedOrDownwardWear(final GameTestHelper helper) {
+        final var player = helper.makeMockSurvivalPlayer();
+        player.getAbilities().instabuild = false;
+        final BlockPos relative = new BlockPos(2, 2, 2);
+        final BlockPos pos = helper.absolutePos(relative);
+        final var level = helper.getLevel();
+        final BlockState original = level.getBlockState(pos);
+        final BlockState above = level.getBlockState(pos.above());
+        try {
+            for (RegolithFarmlandDefinitions.Entry entry : RegolithFarmlandPalette.entries()) {
+                final BlockState farmland = RegolithFarmlandPalette.getFarmlandBlock(entry.farmlandId())
+                        .orElseThrow(() -> new AssertionError("Missing native farmland " + entry.farmlandId()))
+                        .defaultBlockState();
+                for (ResourceLocation id : new ResourceLocation[]{entry.grassyRegolithId(), entry.plainRegolithId()}) {
+                    final Block source = ForgeRegistries.BLOCKS.getValue(id);
+                    helper.assertTrue(source != null && source != Blocks.AIR,
+                            "Native Unearthed tillable source missing: " + id);
+                    final ItemStack hoe = new ItemStack(Items.IRON_HOE);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, hoe);
+                    level.setBlockAndUpdate(pos, source.defaultBlockState());
+                    level.setBlockAndUpdate(pos.above(), Blocks.STONE.defaultBlockState());
+                    var denied = till(player, pos, Direction.UP);
+                    helper.assertTrue(!denied.isCanceled() && level.getBlockState(pos).is(source)
+                                    && hoe.getDamageValue() == 0,
+                            "Blocked-above source must not till or debit a tool: " + id);
+                    level.setBlockAndUpdate(pos.above(), Blocks.AIR.defaultBlockState());
+                    denied = till(player, pos, Direction.DOWN);
+                    helper.assertTrue(!denied.isCanceled() && level.getBlockState(pos).is(source)
+                                    && hoe.getDamageValue() == 0,
+                            "Down-face source must not till or debit a tool: " + id);
+                    var accepted = till(player, pos, Direction.UP);
+                    helper.assertTrue(accepted.isCanceled() && level.getBlockState(pos).is(farmland.getBlock())
+                                    && hoe.getDamageValue() == 1,
+                            "Registered server till must convert actual source once and spend one hoe point: " + id);
+                }
+            }
+        } finally {
+            level.setBlockAndUpdate(pos.above(), above);
+            level.setBlockAndUpdate(pos, original);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
+        helper.succeed();
+    }
+
+    private static PlayerInteractEvent.RightClickBlock till(net.minecraft.world.entity.player.Player player,
+                                                            BlockPos pos, Direction face) {
+        var event = new PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, pos,
+                new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false));
+        MinecraftForge.EVENT_BUS.post(event);
+        return event;
     }
 
     private static Block sourceberry(final GameTestHelper helper) {

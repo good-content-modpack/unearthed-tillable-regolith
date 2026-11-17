@@ -71,6 +71,25 @@ final class RegolithFarmlandPaletteResourceTest {
         }
     }
 
+    @Test
+    void breakingEachFarmlandHasAnOwnedBlockItemDrop() throws IOException {
+        for (RegolithFarmlandDefinitions.Entry entry : RegolithFarmlandDefinitions.entries()) {
+            final Path lootPath = BCFIXES_ROOT.resolve("src/main/resources/data/better_regolith_farming/loot_tables/blocks/"
+                    + entry.farmlandId().getPath() + ".json");
+            final JsonObject loot = JsonParser.parseReader(Files.newBufferedReader(lootPath)).getAsJsonObject();
+            assertEquals("minecraft:block", loot.get("type").getAsString(), lootPath.toString());
+            final JsonArray pools = loot.getAsJsonArray("pools");
+            assertEquals(1, pools.size(), lootPath.toString());
+            final JsonObject pool = pools.get(0).getAsJsonObject();
+            assertEquals(1.0, pool.get("rolls").getAsDouble(), lootPath.toString());
+            final JsonArray drops = pool.getAsJsonArray("entries");
+            assertEquals(1, drops.size(), lootPath.toString());
+            final JsonObject drop = drops.get(0).getAsJsonObject();
+            assertEquals("minecraft:item", drop.get("type").getAsString(), lootPath.toString());
+            assertEquals(entry.farmlandId().toString(), drop.get("name").getAsString(), lootPath.toString());
+        }
+    }
+
     private static void assertExists(final Path path) {
         assertTrue(Files.exists(path), "missing generated asset " + path);
     }
