@@ -78,8 +78,8 @@ tasks.register("headlessGameTest") {
     dependsOn(tasks.named("runGameTestServer"))
     doLast {
         val log = file(project.extra["nativeGameTestDirectory"]).resolve("logs/latest.log")
-        check(log.isFile && log.readText().contains("All 3 required tests passed")) {
-            "GameTest server did not report all 3 required tests passed; see $log"
+        check(log.isFile && log.readText().contains("All 4 required tests passed")) {
+            "GameTest server did not report all 4 required tests passed; see $log"
         }
     }
 }

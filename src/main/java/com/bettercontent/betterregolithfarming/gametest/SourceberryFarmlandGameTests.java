@@ -4,8 +4,15 @@ import com.bettercontent.betterregolithfarming.ModMain;
 import com.bettercontent.betterregolithfarming.compat.RegolithFarmlandDefinitions;
 import com.bettercontent.betterregolithfarming.compat.RegolithFarmlandPalette;
 import com.bettercontent.betterregolithfarming.compat.SourceberryFarmlandCompat;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.world.level.GameType;
+import java.util.UUID;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -100,8 +107,13 @@ public final class SourceberryFarmlandGameTests {
      * Fixture blocks and held tool are restored even if an assertion fails; no client claim. */
     @GameTest(templateNamespace = ModMain.MOD_ID, template = "empty", timeoutTicks = 200)
     public static void bothUnearthedSourcesTillOnceWithoutBlockedOrDownwardWear(final GameTestHelper helper) {
-        final var player = helper.makeMockSurvivalPlayer();
-        player.getAbilities().instabuild = false;
+        // Ars Nouveau's registered interaction listener casts the event actor to ServerPlayer.
+        // Exercise the actual event bus with a server player, not GameTestHelper's mock Player.
+        final var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+                new GameProfile(UUID.randomUUID(), "RegolithTill"));
+        player.connection = new ServerGamePacketListenerImpl(helper.getLevel().getServer(),
+                new Connection(PacketFlow.SERVERBOUND), player);
+        player.setGameMode(GameType.SURVIVAL);
         final BlockPos relative = new BlockPos(2, 2, 2);
         final BlockPos pos = helper.absolutePos(relative);
         final var level = helper.getLevel();
