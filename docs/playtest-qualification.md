@@ -1,4 +1,4 @@
-# Better Regolith Farming — playtest qualification inventory
+# Unearthed: Tillable Regolith — playtest qualification inventory
 
 **Authoring only, not a qualification result.** This inventory describes this checkout's source, not necessarily the binary staged in Better Content build 69. Build 69 is a candidate reference, not permission to execute tests or evidence that this source is shipped. Compare exact staged jar/source provenance and mod versions before attributing a result. No tests, builds, native runs, or client sessions were executed for this document; all gates below remain unrun.
 
