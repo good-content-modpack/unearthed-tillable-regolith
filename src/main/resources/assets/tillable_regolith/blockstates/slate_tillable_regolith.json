@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "moisture=0": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=1": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=2": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=3": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=4": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=5": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=6": {
+      "model": "tillable_regolith:block/slate_tillable_regolith"
+    },
+    "moisture=7": {
+      "model": "tillable_regolith:block/slate_tillable_regolith_moist"
+    }
+  }
+}

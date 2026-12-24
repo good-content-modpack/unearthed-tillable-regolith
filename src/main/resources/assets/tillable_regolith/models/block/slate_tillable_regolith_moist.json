@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_farmland",
+  "textures": {
+    "dirt": "unearthed:block/slate_regolith",
+    "top": "tillable_regolith:block/slate_tillable_regolith_moist"
+  }
+}

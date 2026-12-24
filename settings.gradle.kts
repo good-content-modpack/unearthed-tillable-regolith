@@ -7,4 +7,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = "better-regolith-farming"
+rootProject.name = "unearthed-tillable-regolith"

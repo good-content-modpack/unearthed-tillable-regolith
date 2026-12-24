@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.goodcontent.tillableregolith.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "tillable_regolith.refmap.json",
+  "mixins": ["BushBlockMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
