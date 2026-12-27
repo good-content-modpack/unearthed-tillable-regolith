@@ -7,6 +7,8 @@ import com.goodcontent.tillableregolith.compat.SourceberryFarmlandCompat;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.network.Connection;
@@ -14,17 +16,21 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.world.level.GameType;
 import java.util.UUID;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -59,6 +65,22 @@ public final class SourceberryFarmlandGameTests {
                 helper.fail("Expected sourceberry to survive on " + entry.farmlandId());
                 return;
             }
+            var item = ForgeRegistries.ITEMS.getValue(entry.farmlandId());
+            helper.assertTrue(item instanceof BlockItem blockItem && blockItem.getBlock() == farmland.getBlock(),
+                    "World block and inventory item must share their persisted family ID: " + entry.farmlandId());
+            var level = helper.getLevel();
+            level.setBlockAndUpdate(plantPos.above(), Blocks.STONE.defaultBlockState()); // exclude rain, not plant space
+            var dry = farmland.setValue(FarmBlock.MOISTURE, 0);
+            level.setBlockAndUpdate(farmlandPos, dry);
+            level.setBlockAndUpdate(plantPos, sourceberry.defaultBlockState());
+            dry.randomTick(level, farmlandPos, level.random);
+            helper.assertTrue(level.getBlockState(farmlandPos) == dry && level.getBlockState(plantPos).is(sourceberry),
+                    "A native planted sourceberry must retain dry farmland: " + entry.farmlandId());
+            level.removeBlock(plantPos, false);
+            dry.randomTick(level, farmlandPos, level.random);
+            helper.assertTrue(entry.plainRegolithId().equals(ForgeRegistries.BLOCKS.getKey(level.getBlockState(farmlandPos).getBlock())),
+                    "Bare dry farmland must revert to the same native regolith family, not dirt");
+            level.removeBlock(plantPos.above(), false);
         }
         helper.succeed();
     }
@@ -141,8 +163,29 @@ public final class SourceberryFarmlandGameTests {
                     helper.assertTrue(!denied.isCanceled() && level.getBlockState(pos).is(source)
                                     && hoe.getDamageValue() == 0,
                             "Down-face source must not till or debit a tool: " + id);
+                    denied = till(player, pos, Direction.UP, Event.Result.DENY);
+                    helper.assertTrue(level.getBlockState(pos).is(source) && hoe.getDamageValue() == 0,
+                            "An earlier Forge item DENY must not be overridden: " + id);
+                    if (entry.equals(RegolithFarmlandPalette.entries().get(0)) && id.equals(entry.plainRegolithId())) {
+                        var adventureHoe = new ItemStack(Items.IRON_HOE);
+                        player.setItemInHand(InteractionHand.MAIN_HAND, adventureHoe);
+                        player.setGameMode(GameType.ADVENTURE);
+                        till(player, pos, Direction.UP);
+                        helper.assertTrue(level.getBlockState(pos).is(source) && adventureHoe.getDamageValue() == 0,
+                                "Adventure cannot till without permission on the clicked block");
+                        var allowed = new ListTag(); allowed.add(StringTag.valueOf(id.toString()));
+                        adventureHoe.getOrCreateTag().put("CanPlaceOn", allowed);
+                        var permitted = till(player, pos, Direction.UP);
+                        helper.assertTrue(permitted.getCancellationResult() == InteractionResult.CONSUME
+                                && level.getBlockState(pos).is(farmland.getBlock()) && adventureHoe.getDamageValue() == 1,
+                                "Adventure with explicit clicked-block CanPlaceOn gets the same native result");
+                        player.setGameMode(GameType.SURVIVAL);
+                        level.setBlockAndUpdate(pos, source.defaultBlockState());
+                        player.setItemInHand(InteractionHand.MAIN_HAND, hoe);
+                    }
                     var accepted = till(player, pos, Direction.UP);
-                    helper.assertTrue(accepted.isCanceled() && level.getBlockState(pos).is(farmland.getBlock())
+                    helper.assertTrue(accepted.isCanceled() && accepted.getCancellationResult() == InteractionResult.CONSUME
+                                    && level.getBlockState(pos).is(farmland.getBlock())
                                     && hoe.getDamageValue() == 1,
                             "Registered server till must convert actual source once and spend one hoe point: " + id);
                 }
@@ -157,8 +200,14 @@ public final class SourceberryFarmlandGameTests {
 
     private static PlayerInteractEvent.RightClickBlock till(net.minecraft.world.entity.player.Player player,
                                                             BlockPos pos, Direction face) {
+        return till(player, pos, face, Event.Result.DEFAULT);
+    }
+
+    private static PlayerInteractEvent.RightClickBlock till(net.minecraft.world.entity.player.Player player,
+                                                            BlockPos pos, Direction face, Event.Result allowItem) {
         var event = new PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, pos,
                 new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false));
+        event.setUseItem(allowItem);
         MinecraftForge.EVENT_BUS.post(event);
         return event;
     }

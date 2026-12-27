@@ -19,7 +19,8 @@ public abstract class BushBlockMixin {
             final BlockGetter level,
             final BlockPos substratePos,
             final CallbackInfoReturnable<Boolean> result) {
-        result.setReturnValue(SourceberryFarmlandCompat.mayPlaceOn(
-                (Block) (Object) this, substrate, result.getReturnValue()));
+        if (!result.getReturnValue() && SourceberryFarmlandCompat.mayPlaceOn((Block) (Object) this, substrate, false)) {
+            result.setReturnValue(true);
+        }
     }
 }
