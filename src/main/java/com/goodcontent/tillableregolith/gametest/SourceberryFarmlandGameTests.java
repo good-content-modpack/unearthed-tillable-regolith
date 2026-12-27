@@ -174,10 +174,15 @@ public final class SourceberryFarmlandGameTests {
                         helper.assertTrue(level.getBlockState(pos).is(source) && adventureHoe.getDamageValue() == 0,
                                 "Adventure cannot till without permission on the clicked block");
                         var allowed = new ListTag(); allowed.add(StringTag.valueOf(id.toString()));
-                        adventureHoe.getOrCreateTag().put("CanPlaceOn", allowed);
+                        // Vanilla caches the last adventure predicate per stack and block.
+                        // Equip an independently authored tool rather than mutate a cached denial.
+                        var permittedHoe = new ItemStack(Items.IRON_HOE);
+                        permittedHoe.getOrCreateTag().put("CanPlaceOn", allowed);
+                        player.setItemInHand(InteractionHand.MAIN_HAND, permittedHoe);
                         var permitted = till(player, pos, Direction.UP);
-                        helper.assertTrue(permitted.getCancellationResult() == InteractionResult.CONSUME
-                                && level.getBlockState(pos).is(farmland.getBlock()) && adventureHoe.getDamageValue() == 1,
+                        helper.assertTrue(permitted.isCanceled() && permitted.getCancellationResult() == InteractionResult.CONSUME
+                                && level.getBlockState(pos).is(farmland.getBlock()) && permittedHoe.getDamageValue() == 1
+                                && adventureHoe.getDamageValue() == 0,
                                 "Adventure with explicit clicked-block CanPlaceOn gets the same native result");
                         player.setGameMode(GameType.SURVIVAL);
                         level.setBlockAndUpdate(pos, source.defaultBlockState());
